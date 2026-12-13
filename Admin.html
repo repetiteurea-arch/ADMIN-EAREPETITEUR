@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - EA IMPORT</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;margin:0;padding:15px}
+h1{text-align:center}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.card{background:white;padding:15px 20px;border-radius:12px;text-align:center;box-shadow:0 2px 8px #0001;flex:1;min-width:120px}
+.card b{font-size:28px;display:block}
+input,select{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #ddd;font-size:16px}
+.eleve{background:white;padding:12px;border-radius:12px;margin-bottom:10px;box-shadow:0 1px 5px #0001}
+.eleve b{font-size:17px}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;color:white}
+.abonne{background:#22c55e}.non{background:#ef4444}
+button{background:#ef4444;color:white;border:none;padding:7px 12px;border-radius:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>📊 Admin EA IMPORT</h1>
+<div class="stats">
+<div class="card">Inscrits<b id="total">0</b></div>
+<div class="card">Abonnés<b id="abonnes" style="color:green">0</b></div>
+<div class="card">Non abonnés<b id="non" style="color:red">0</b></div>
+</div>
+<input id="recherche" placeholder="🔍 Rechercher nom, téléphone, classe..." oninput="afficher()">
+<select id="filtre" onchange="afficher()">
+<option value="tous">Tous les élèves</option>
+<option value="abonne">Abonnés seulement</option>
+<option value="non">Non abonnés seulement</option>
+</select>
+<button onclick="charger()" style="background:#2563eb;width:100%;padding:12px">🔄 Actualiser</button>
+<div id="liste" style="margin-top:15px"></div>
+
+<script>
+const DB = "https://ea--admin-app-default-rtdb.firebaseio.com/eleves.json";
+let eleves = {};
+
+async function charger(){
+  const res = await fetch(DB);
+  eleves = await res.json() || {};
+  afficher();
+}
+function afficher(){
+  const q = document.getElementById('recherche').value.toLowerCase();
+  const f = document.getElementById('filtre').value;
+  let list = Object.entries(eleves);
+  let total = list.length;
+  let abo = list.filter(([k,v])=>v.abonnement && v.abonnement!=='non').length;
+  document.getElementById('total').textContent = total;
+  document.getElementById('abonnes').textContent = abo;
+  document.getElementById('non').textContent = total - abo;
+
+  let html = "";
+  list.reverse().forEach(([id,v])=>{
+    let estAbo = v.abonnement && v.abonnement!=='non';
+    if(f==='abonne' && !estAbo) return;
+    if(f==='non' && estAbo) return;
+    let texte = ((v.nom||'')+' '+(v.telephone||'')+' '+(v.classe||'')).toLowerCase();
+    if(q && !texte.includes(q)) return;
+    html += `<div class="eleve">
+      <b>${v.nom||'Sans nom'}</b> <span class="badge ${estAbo?'abonne':'non'}">${estAbo?'ABONNÉ ✅':'NON ABONNÉ'}</span><br>
+      📞 ${v.telephone||''} | 🎓 ${v.classe||''}<br>
+      📦 Abonnement: ${v.abonnement||'non'} | 📅 ${v.date||''}<br>
+      <button onclick="supprimer('${id}')">Supprimer</button>
+    </div>`;
+  });
+  document.getElementById('liste').innerHTML = html || '<p>Aucun élève pour le moment.</p>';
+}
+async function supprimer(id){
+  if(!confirm('Supprimer cet élève ?')) return;
+  await fetch(`https://ea--admin-app-default-rtdb.firebaseio.com/eleves/${id}.json`,{method:'DELETE'});
+  charger();
+}
+charger();
+</script>
+</body>
+</html>
